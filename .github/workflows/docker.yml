@@ -35,6 +35,6 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/j-ratio/non-cuda-kernel-translation:latest
+          tags: ghcr.io/jatin-kishnani/non-cuda-kernel-translation:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
