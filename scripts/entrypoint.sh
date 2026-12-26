@@ -205,6 +205,33 @@ elif [ -f "${WORKSPACE}/.workstation/agy-state.tar.zst" ]; then
   chown -R "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.gemini"
 fi
 
+# Ensure global agy persistence rule exists (preserve user edits if already present)
+mkdir -p "${DEV_HOME}/.gemini/config"
+if [ ! -f "${DEV_HOME}/.gemini/config/GEMINI.md" ] && [ -f /usr/local/share/workstation/GEMINI.md ]; then
+  cp -f /usr/local/share/workstation/GEMINI.md "${DEV_HOME}/.gemini/config/GEMINI.md"
+fi
+if [ -f "${DEV_HOME}/.gemini/config/GEMINI.md" ] && [ ! -e "${DEV_HOME}/.gemini/GEMINI.md" ]; then
+  ln -sfn "${DEV_HOME}/.gemini/config/GEMINI.md" "${DEV_HOME}/.gemini/GEMINI.md"
+fi
+chown -R "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.gemini"
+
+# Wire persistent shell hook & run custom boot hooks from /workspace/.workstation/init.d/
+mkdir -p "${WORKSPACE}/.workstation/init.d" "${WORKSPACE}/.workstation/bin"
+touch "${WORKSPACE}/.workstation/bashrc.local"
+if ! grep -q "workstation/bashrc.local" "${DEV_HOME}/.bashrc" 2>/dev/null; then
+  cat >> "${DEV_HOME}/.bashrc" <<'EOF'
+# Persistent workstation PATH & shell customizations
+export PATH="/workspace/.workstation/bin:$PATH"
+[ -f /workspace/.workstation/bashrc.local ] && source /workspace/.workstation/bashrc.local
+EOF
+  chown "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.bashrc"
+fi
+for hook in "${WORKSPACE}/.workstation/init.d"/*.sh; do
+  [ -f "${hook}" ] || continue
+  echo "[boot] Running persistent hook: ${hook}"
+  bash "${hook}" || echo "[boot] Warning: hook ${hook} exited non-zero"
+done
+
 # Restore Firefox profile if persisted
 if [ -f "${WORKSPACE}/.workstation/firefox-profile.tar.zst" ]; then
   zstd -dc "${WORKSPACE}/.workstation/firefox-profile.tar.zst" | tar -C "${DEV_HOME}" -xf - 2>/dev/null || true

@@ -137,6 +137,7 @@ COPY scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY scripts/save-state.sh /usr/local/bin/save-state.sh
 COPY scripts/workspace-sync.sh /usr/local/bin/workspace-sync.sh
 COPY scripts/proton-run /usr/local/bin/proton-run
+COPY scripts/GEMINI.md /usr/local/share/workstation/GEMINI.md
 RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/save-state.sh /usr/local/bin/workspace-sync.sh /usr/local/bin/proton-run
 
 EXPOSE 22 47984 47989 47990 48010
