@@ -195,8 +195,11 @@ if [ -d "${WORKSPACE}/.workstation/steam-state/userdata" ]; then
 fi
 chown -R "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.local/share/Steam"
 
-# Restore Antigravity CLI (agy) auth & conversations if persisted
-if [ -f "${WORKSPACE}/.workstation/agy-state.tar.zst" ]; then
+# Restore Antigravity CLI (agy) full state (auth, config, MCPs, projects, conversations)
+if [ -f "${WORKSPACE}/.workstation/agy-full-state.tar.zst" ]; then
+  zstd -dc "${WORKSPACE}/.workstation/agy-full-state.tar.zst" | tar -C "${DEV_HOME}" -xf - 2>/dev/null || true
+  chown -R "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.gemini" "${DEV_HOME}/.config/antigravity" 2>/dev/null || true
+elif [ -f "${WORKSPACE}/.workstation/agy-state.tar.zst" ]; then
   mkdir -p "${DEV_HOME}/.gemini"
   zstd -dc "${WORKSPACE}/.workstation/agy-state.tar.zst" | tar -C "${DEV_HOME}/.gemini" -xf - 2>/dev/null || true
   chown -R "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.gemini"
@@ -258,11 +261,15 @@ cleanup() {
 trap cleanup SIGTERM SIGINT
 
 IDLE_MIN=0
+SYNC_MIN=0
 while true; do
   sleep 60
   IDLE_MIN=$((IDLE_MIN + 1))
-  if [ $((IDLE_MIN % 5)) -eq 0 ]; then
+  SYNC_MIN=$((SYNC_MIN + 1))
+  if [ $((SYNC_MIN % 5)) -eq 0 ]; then
     /usr/local/bin/save-state.sh >/dev/null 2>&1 || true
+  else
+    /usr/local/bin/save-state.sh --agy-if-changed >/dev/null 2>&1 || true
   fi
 
   if [ "${IDLE_TIMEOUT_MIN:-0}" -gt 0 ] && [ -n "${RUNPOD_API_KEY:-}" ] && [ -n "${RUNPOD_POD_ID:-}" ]; then
