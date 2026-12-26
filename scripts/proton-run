@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run any Windows executable with GE-Proton via umu-launcher on a fast persistent NVMe prefix
+# Usage: proton-run [--prefix <name>] <path/to/app.exe> [args...]
+set -euo pipefail
+
+PREFIX_NAME="${PREFIX_NAME:-default}"
+if [ "${1:-}" = "--prefix" ]; then
+  shift
+  PREFIX_NAME="${1:?Missing prefix name}"
+  shift
+fi
+
+if [ "$#" -lt 1 ]; then
+  echo "Usage: proton-run [--prefix <name>] <path/to/app.exe> [args...]"
+  echo "  Default prefix: /opt/local-data/prefixes/${PREFIX_NAME}"
+  echo "  Proton path:    ${PROTONPATH:-/opt/proton-ge}"
+  exit 1
+fi
+
+export PROTONPATH="${PROTONPATH:-/opt/proton-ge}"
+export WINEPREFIX="${WINEPREFIX:-/opt/local-data/prefixes/${PREFIX_NAME}}"
+export GAMEID="${GAMEID:-0}"
+export PROTON_ENABLE_NVAPI="${PROTON_ENABLE_NVAPI:-1}"
+export DXVK_ENABLE_NVAPI="${DXVK_ENABLE_NVAPI:-1}"
+export PROTON_HIDE_NVIDIA_GPU="${PROTON_HIDE_NVIDIA_GPU:-0}"
+export PROTON_ENABLE_NGX_UPDATER="${PROTON_ENABLE_NGX_UPDATER:-1}"
+export DXVK_STATE_CACHE_PATH="${DXVK_STATE_CACHE_PATH:-/opt/local-data/shader-cache}"
+export VKD3D_SHADER_CACHE_PATH="${VKD3D_SHADER_CACHE_PATH:-/opt/local-data/shader-cache}"
+
+mkdir -p "${WINEPREFIX}" "${DXVK_STATE_CACHE_PATH}"
+
+exec umu-run "$@"

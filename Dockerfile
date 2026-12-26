@@ -1,6 +1,6 @@
 FROM nvidia/cuda:12.8.1-devel-ubuntu24.04
 
-LABEL org.opencontainers.image.source="https://github.com/J-ratio/non-cuda-kernel-translation"
+LABEL org.opencontainers.image.source="https://github.com/Jatin-Kishnani/non-cuda-kernel-translation"
 LABEL org.opencontainers.image.description="Non-CUDA kernel translation workstation (CUDA/Vulkan/OpenCL/SPIR-V + KDE Plasma X11 + Sunshine + NetBird)"
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -54,6 +54,28 @@ RUN VGL_URL=$(curl -sL https://api.github.com/repos/VirtualGL/virtualgl/releases
     rm -f /tmp/vgl.deb && \
     rm -rf /var/lib/apt/lists/* && \
     echo 'export PATH=/usr/local/cuda/bin:$PATH' > /etc/profile.d/cuda.sh
+
+# Install WineHQ Staging + Lutris + umu-launcher + winetricks + protontricks + 32/64-bit compat libs
+RUN install -d -m 0755 /etc/apt/keyrings && \
+    curl -fsSL https://dl.winehq.org/wine-builds/winehq.key -o /etc/apt/keyrings/winehq-archive.key && \
+    curl -fsSL https://dl.winehq.org/wine-builds/ubuntu/dists/noble/winehq-noble.sources -o /etc/apt/sources.list.d/winehq-noble.sources && \
+    apt-get update && \
+    apt-get install -y --install-recommends winehq-staging && \
+    apt-get install -y --no-install-recommends \
+      cabextract p7zip-full unrar-free unzip icoutils fuse3 libfuse2t64 \
+      lutris gamemode mangohud \
+      libsdl2-2.0-0 libsdl2-2.0-0:i386 libopenal1 libopenal1:i386 libpulse0:i386 \
+      libfreetype6:i386 libfontconfig1:i386 libgnutls30t64:i386 \
+      libsqlite3-0:i386 libxml2:i386 \
+      gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav && \
+    curl -fsSL https://raw.githubusercontent.com/Winetricks/winetricks/master/src/winetricks -o /usr/local/bin/winetricks && \
+    chmod +x /usr/local/bin/winetricks && \
+    UMU_URL=$(curl -fsSL https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest | python3 -c "import sys,json; print(next(a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if 'amd64_ubuntu-noble.deb' in a['name']))") && \
+    curl -fL "${UMU_URL}" -o /tmp/umu-launcher.deb && \
+    apt-get install -y --no-install-recommends /tmp/umu-launcher.deb && \
+    rm -f /tmp/umu-launcher.deb && \
+    pip3 install --no-cache-dir --break-system-packages protontricks && \
+    rm -rf /var/lib/apt/lists/*
 
 # Install Steam (official .deb)
 RUN curl -fL https://cdn.akamai.steamstatic.com/client/installer/steam.deb -o /tmp/steam.deb && \
@@ -114,7 +136,8 @@ RUN mkdir -p "/home/${DEV_USER}/.config" && \
 COPY scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY scripts/save-state.sh /usr/local/bin/save-state.sh
 COPY scripts/workspace-sync.sh /usr/local/bin/workspace-sync.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/save-state.sh /usr/local/bin/workspace-sync.sh
+COPY scripts/proton-run /usr/local/bin/proton-run
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/save-state.sh /usr/local/bin/workspace-sync.sh /usr/local/bin/proton-run
 
 EXPOSE 22 47984 47989 47990 48010
 

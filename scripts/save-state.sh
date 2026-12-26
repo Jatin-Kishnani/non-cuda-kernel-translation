@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Persists Sunshine pairing/config, NetBird identity, Steam, agy, and Firefox state to /workspace
-# Usage: save-state.sh [--agy-only | --agy-if-changed]
+# Usage: save-state.sh [--agy-only | --agy-if-changed | --force-wine]
 set -euo pipefail
 
 DEV_USER="${DEV_USER:-dev}"
@@ -172,4 +172,53 @@ if [ -d "${DEV_HOME}/.mozilla" ]; then
   rm -rf "${FF_STAGE}"
 fi
 
-echo "[save-state] Synced workstation state (Sunshine, NetBird, Steam, agy, Firefox) to ${WORKSPACE}."
+# 6. Proton-GE custom builds (auto-archive any new compatibilitytools.d build to /workspace/.workstation/proton)
+COMPAT_DIR="${DEV_HOME}/.local/share/Steam/compatibilitytools.d"
+mkdir -p "${WORKSPACE}/.workstation/proton"
+if [ -d "${COMPAT_DIR}" ]; then
+  for pdir in "${COMPAT_DIR}"/*; do
+    [ -d "${pdir}" ] || continue
+    pname=$(basename "${pdir}")
+    if [ ! -f "${WORKSPACE}/.workstation/proton/${pname}.tar.gz" ] && [ ! -f "${WORKSPACE}/.workstation/proton/${pname}.tar.zst" ]; then
+      tar -C "${COMPAT_DIR}" -cf - "${pname}" | \
+        zstd -T0 -3 -q -o "${WORKSPACE}/.workstation/proton/${pname}.tar.zst.tmp" && \
+        mv -f "${WORKSPACE}/.workstation/proton/${pname}.tar.zst.tmp" "${WORKSPACE}/.workstation/proton/${pname}.tar.zst" || true
+    fi
+  done
+fi
+
+# 7. Lutris config & game database
+if [ -d "${DEV_HOME}/.config/lutris" ] || [ -d "${DEV_HOME}/.local/share/lutris" ]; then
+  LUTRIS_STAGE=$(mktemp -d /tmp/lutris-stage.XXXXXX)
+  [ -d "${DEV_HOME}/.config/lutris" ] && mkdir -p "${LUTRIS_STAGE}/.config/lutris" && rsync -a "${DEV_HOME}/.config/lutris/" "${LUTRIS_STAGE}/.config/lutris/" 2>/dev/null || true
+  [ -d "${DEV_HOME}/.local/share/lutris" ] && mkdir -p "${LUTRIS_STAGE}/.local/share/lutris" && rsync -a --exclude='runtime' --exclude='runners' --exclude='banners' --exclude='coverart' "${DEV_HOME}/.local/share/lutris/" "${LUTRIS_STAGE}/.local/share/lutris/" 2>/dev/null || true
+  LUTRIS_ITEMS=()
+  [ -d "${LUTRIS_STAGE}/.config/lutris" ] && LUTRIS_ITEMS+=(".config/lutris")
+  [ -d "${LUTRIS_STAGE}/.local/share/lutris" ] && LUTRIS_ITEMS+=(".local/share/lutris")
+  if [ "${#LUTRIS_ITEMS[@]}" -gt 0 ]; then
+    tar -C "${LUTRIS_STAGE}" -cf - "${LUTRIS_ITEMS[@]}" | \
+      zstd -T0 -3 -q -o "${WORKSPACE}/.workstation/lutris-state.tar.zst.tmp" && \
+      mv -f "${WORKSPACE}/.workstation/lutris-state.tar.zst.tmp" "${WORKSPACE}/.workstation/lutris-state.tar.zst" || true
+  fi
+  rm -rf "${LUTRIS_STAGE}"
+fi
+
+# 8. Wine/Proton prefixes (/opt/local-data/prefixes -> /workspace/.workstation/wine-prefixes.tar.zst)
+# Periodic sync runs automatically if total prefixes <= 4 GiB; larger prefixes sync on shutdown or --force-wine
+if [ -d /opt/local-data/prefixes ] && [ -n "$(ls -A /opt/local-data/prefixes 2>/dev/null)" ]; then
+  PFX_MB=$(du -sm /opt/local-data/prefixes 2>/dev/null | awk '{print $1}' || echo 0)
+  if [ "${MODE}" = "--force-wine" ] || [ "${PFX_MB}" -le 4096 ]; then
+    tar -C /opt/local-data \
+      --warning=no-file-changed \
+      --exclude='prefixes/*/*.dxvk-cache' \
+      --exclude='prefixes/*/vkd3d-proton.cache*' \
+      --exclude='prefixes/*/drive_c/windows/Temp/*' \
+      --exclude='prefixes/*/drive_c/users/*/Temp/*' \
+      --exclude='prefixes/*/drive_c/users/*/AppData/Local/Temp/*' \
+      -cf - prefixes 2>/dev/null | \
+      zstd -T0 -3 -q -o "${WORKSPACE}/.workstation/wine-prefixes.tar.zst.tmp" && \
+      mv -f "${WORKSPACE}/.workstation/wine-prefixes.tar.zst.tmp" "${WORKSPACE}/.workstation/wine-prefixes.tar.zst" || true
+  fi
+fi
+
+echo "[save-state] Synced workstation state (Sunshine, NetBird, Steam, agy, Firefox, Proton/Wine, Lutris) to ${WORKSPACE}."

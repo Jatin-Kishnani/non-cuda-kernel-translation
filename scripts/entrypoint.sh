@@ -211,6 +211,53 @@ if [ -f "${WORKSPACE}/.workstation/firefox-profile.tar.zst" ]; then
   chown -R "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.mozilla"
 fi
 
+# Restore Proton-GE builds from /workspace/.workstation/proton into Steam compatibilitytools.d & /opt/proton-ge
+COMPAT_DIR="${DEV_HOME}/.local/share/Steam/compatibilitytools.d"
+mkdir -p "${COMPAT_DIR}" "${WORKSPACE}/.workstation/proton" "${WORKSPACE}/.workstation/winetricks-cache" /opt/local-data/prefixes /opt/local-data/shader-cache
+for arc in "${WORKSPACE}/.workstation/proton"/*.tar.gz "${WORKSPACE}/.workstation/proton"/*.tar.zst; do
+  [ -f "${arc}" ] || continue
+  base=$(basename "${arc}")
+  dir_name="${base%.tar.gz}"
+  dir_name="${dir_name%.tar.zst}"
+  if [ ! -d "${COMPAT_DIR}/${dir_name}" ]; then
+    echo "[boot] Restoring Proton build ${dir_name} to local NVMe..."
+    case "${arc}" in
+      *.tar.gz)  tar -xzf "${arc}" -C "${COMPAT_DIR}" 2>/dev/null || true ;;
+      *.tar.zst) zstd -dc "${arc}" | tar -C "${COMPAT_DIR}" -xf - 2>/dev/null || true ;;
+    esac
+  fi
+done
+LATEST_PROTON=$(ls -1dt "${COMPAT_DIR}"/GE-Proton* 2>/dev/null | head -n1 || true)
+if [ -n "${LATEST_PROTON}" ]; then
+  ln -sfn "${LATEST_PROTON}" /opt/proton-ge
+fi
+chown -R "${DEV_USER}:${DEV_USER}" "${COMPAT_DIR}"
+
+# Persist winetricks download cache on /workspace
+mkdir -p "${DEV_HOME}/.cache"
+rm -rf "${DEV_HOME}/.cache/winetricks"
+ln -sfn "${WORKSPACE}/.workstation/winetricks-cache" "${DEV_HOME}/.cache/winetricks"
+chown -h "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.cache/winetricks"
+
+# Restore Wine/Proton prefixes to fast local NVMe (/opt/local-data/prefixes) & link ~/.wine -> default prefix
+if [ -f "${WORKSPACE}/.workstation/wine-prefixes.tar.zst" ]; then
+  echo "[boot] Restoring Wine/Proton prefixes to /opt/local-data/prefixes..."
+  zstd -dc "${WORKSPACE}/.workstation/wine-prefixes.tar.zst" | tar -C /opt/local-data -xf - 2>/dev/null || true
+fi
+mkdir -p /opt/local-data/prefixes/default
+if [ ! -L "${DEV_HOME}/.wine" ]; then
+  rm -rf "${DEV_HOME}/.wine"
+  ln -sfn /opt/local-data/prefixes/default "${DEV_HOME}/.wine"
+fi
+chown -R "${DEV_USER}:${DEV_USER}" /opt/local-data/prefixes /opt/local-data/shader-cache
+chown -h "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.wine"
+
+# Restore Lutris configuration & database if persisted
+if [ -f "${WORKSPACE}/.workstation/lutris-state.tar.zst" ]; then
+  zstd -dc "${WORKSPACE}/.workstation/lutris-state.tar.zst" | tar -C "${DEV_HOME}" -xf - 2>/dev/null || true
+  chown -R "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.config/lutris" "${DEV_HOME}/.local/share/lutris" 2>/dev/null || true
+fi
+
 SUNSHINE_DIR="${DEV_HOME}/.config/sunshine"
 if [ -f "${WORKSPACE}/sunshine/sunshine.conf" ]; then
   cp -rf "${WORKSPACE}/sunshine/." "${SUNSHINE_DIR}/"
@@ -255,7 +302,7 @@ echo "[boot] Workstation ready! Host: ${POD_NB_IP:-<pending NetBird>} | Web UI: 
 # ---------------------------------------------------------------------------
 cleanup() {
   echo "[shutdown] Syncing persistent state to ${WORKSPACE}..."
-  /usr/local/bin/save-state.sh || true
+  /usr/local/bin/save-state.sh --force-wine || true
   exit 0
 }
 trap cleanup SIGTERM SIGINT
