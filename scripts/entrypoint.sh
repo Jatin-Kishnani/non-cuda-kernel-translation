@@ -261,11 +261,13 @@ fi
 SUNSHINE_DIR="${DEV_HOME}/.config/sunshine"
 if [ -f "${WORKSPACE}/sunshine/sunshine.conf" ]; then
   cp -rf "${WORKSPACE}/sunshine/." "${SUNSHINE_DIR}/"
+  # Fix legacy configs that mistakenly appended .monitor to audio_sink
+  sed -i 's/^audio_sink = sunshine_sink\.monitor$/audio_sink = sunshine_sink/' "${SUNSHINE_DIR}/sunshine.conf" 2>/dev/null || true
 else
   cat > "${SUNSHINE_DIR}/sunshine.conf" <<EOF
 capture = x11
 encoder = nvenc
-audio_sink = sunshine_sink.monitor
+audio_sink = sunshine_sink
 origin_web_ui_allowed = wan
 sunshine_name = Kernel-Translation-Node
 upnp = off
