@@ -337,28 +337,31 @@ cleanup() {
 trap cleanup SIGTERM SIGINT
 
 IDLE_MIN=0
-SYNC_MIN=0
+SYNC_TICKS=0
 while true; do
-  sleep 60
-  IDLE_MIN=$((IDLE_MIN + 1))
-  SYNC_MIN=$((SYNC_MIN + 1))
-  if [ $((SYNC_MIN % 5)) -eq 0 ]; then
+  sleep 15
+  SYNC_TICKS=$((SYNC_TICKS + 1))
+  if [ $((SYNC_TICKS % 20)) -eq 0 ]; then
     /usr/local/bin/save-state.sh >/dev/null 2>&1 || true
   else
     /usr/local/bin/save-state.sh --agy-if-changed >/dev/null 2>&1 || true
   fi
 
-  if [ "${IDLE_TIMEOUT_MIN:-0}" -gt 0 ] && [ -n "${RUNPOD_API_KEY:-}" ] && [ -n "${RUNPOD_POD_ID:-}" ]; then
-    ACTIVE_STREAMS=$(ss -unp 2>/dev/null | grep -cE "47998|47999|48000" || true)
-    ACTIVE_SSH=$(who 2>/dev/null | wc -l || true)
-    if [ "${ACTIVE_STREAMS}" -gt 0 ] || [ "${ACTIVE_SSH}" -gt 0 ]; then
-      IDLE_MIN=0
-    elif [ "${IDLE_MIN}" -ge "${IDLE_TIMEOUT_MIN}" ]; then
-      echo "[watchdog] Idle for ${IDLE_MIN} min. Saving state and terminating pod ${RUNPOD_POD_ID}..."
-      /usr/local/bin/save-state.sh || true
-      curl -sf -X DELETE "https://api.runpod.io/v2/pods/${RUNPOD_POD_ID}" \
-        -H "Authorization: Bearer ${RUNPOD_API_KEY}" || true
-      exit 0
+  # Check idle watchdog once per minute (every 4 x 15s ticks)
+  if [ $((SYNC_TICKS % 4)) -eq 0 ]; then
+    IDLE_MIN=$((IDLE_MIN + 1))
+    if [ "${IDLE_TIMEOUT_MIN:-0}" -gt 0 ] && [ -n "${RUNPOD_API_KEY:-}" ] && [ -n "${RUNPOD_POD_ID:-}" ]; then
+      ACTIVE_STREAMS=$(ss -unp 2>/dev/null | grep -cE "47998|47999|48000" || true)
+      ACTIVE_SSH=$(who 2>/dev/null | wc -l || true)
+      if [ "${ACTIVE_STREAMS}" -gt 0 ] || [ "${ACTIVE_SSH}" -gt 0 ]; then
+        IDLE_MIN=0
+      elif [ "${IDLE_MIN}" -ge "${IDLE_TIMEOUT_MIN}" ]; then
+        echo "[watchdog] Idle for ${IDLE_MIN} min. Saving state and terminating pod ${RUNPOD_POD_ID}..."
+        /usr/local/bin/save-state.sh --force-wine || true
+        curl -sf -X DELETE "https://api.runpod.io/v2/pods/${RUNPOD_POD_ID}" \
+          -H "Authorization: Bearer ${RUNPOD_API_KEY}" || true
+        exit 0
+      fi
     fi
   fi
 done

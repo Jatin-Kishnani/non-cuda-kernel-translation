@@ -63,7 +63,7 @@ RUN install -d -m 0755 /etc/apt/keyrings && \
     apt-get install -y --install-recommends winehq-staging && \
     apt-get install -y --no-install-recommends \
       cabextract p7zip-full unrar-free unzip icoutils fuse3 libfuse2t64 \
-      lutris gamemode mangohud \
+      lutris gamemode mangohud pciutils \
       libsdl2-2.0-0 libsdl2-2.0-0:i386 libopenal1 libopenal1:i386 libpulse0:i386 \
       libfreetype6:i386 libfontconfig1:i386 libgnutls30t64:i386 \
       libsqlite3-0:i386 libxml2:i386 \

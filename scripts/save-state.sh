@@ -129,7 +129,10 @@ if [ "${MODE}" = "--agy-only" ] || [ "${MODE}" = "--agy-if-changed" ]; then
   exit 0
 fi
 
-# 1. Sunshine pairing, certs, apps, and config (skip rotating logs)
+# 1. Antigravity CLI (agy) FIRST — fast (<0.5s) so even 10s SIGTERM->SIGKILL never drops recent turns
+save_agy
+
+# 2. Sunshine pairing, certs, apps, and config (skip rotating logs)
 if [ -d "${DEV_HOME}/.config/sunshine" ]; then
   for item in sunshine.conf sunshine_state.json apps.json credentials; do
     if [ -e "${DEV_HOME}/.config/sunshine/${item}" ]; then
@@ -138,11 +141,11 @@ if [ -d "${DEV_HOME}/.config/sunshine" ]; then
   done
 fi
 
-# 2. NetBird identity & profile
+# 3. NetBird identity & profile
 [ -d /var/lib/netbird ] && cp -rf /var/lib/netbird/. "${WORKSPACE}/.workstation/netbird/var_lib/" 2>/dev/null || true
 [ -d /etc/netbird ] && cp -rf /etc/netbird/. "${WORKSPACE}/.workstation/netbird/etc/" 2>/dev/null || true
 
-# 3. Steam login tokens & userdata
+# 4. Steam login tokens & userdata
 STEAM_DIR="${DEV_HOME}/.local/share/Steam"
 if [ -d "${STEAM_DIR}/config" ]; then
   for f in loginusers.vdf config.vdf libraryfolders.vdf; do
@@ -153,9 +156,6 @@ if [ -d "${STEAM_DIR}/userdata" ]; then
   rsync -a --delete "${STEAM_DIR}/userdata/" "${WORKSPACE}/.workstation/steam-state/userdata/" 2>/dev/null || \
     cp -rf "${STEAM_DIR}/userdata/." "${WORKSPACE}/.workstation/steam-state/userdata/"
 fi
-
-# 4. Antigravity CLI (agy) full auth, config, projects, MCPs, skills, & SQLite-safe conversations
-save_agy
 
 # 5. Firefox profile (bookmarks, logins, extensions — skip cache2, packed as single .tar.zst)
 if [ -d "${DEV_HOME}/.mozilla" ]; then
