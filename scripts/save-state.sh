@@ -204,8 +204,9 @@ if [ -d "${DEV_HOME}/.config/lutris" ] || [ -d "${DEV_HOME}/.local/share/lutris"
 fi
 
 # 8. Wine/Proton prefixes (/opt/local-data/prefixes -> /workspace/.workstation/wine-prefixes.tar.zst)
+# Guard: ONLY archive if at least one initialized Wine prefix (system.reg) exists — never overwrite backup with empty dirs!
 # Periodic sync runs automatically if total prefixes <= 4 GiB; larger prefixes sync on shutdown or --force-wine
-if [ -d /opt/local-data/prefixes ] && [ -n "$(ls -A /opt/local-data/prefixes 2>/dev/null)" ]; then
+if [ -d /opt/local-data/prefixes ] && find /opt/local-data/prefixes -maxdepth 4 -name 'system.reg' 2>/dev/null | grep -q .; then
   PFX_MB=$(du -sm /opt/local-data/prefixes 2>/dev/null | awk '{print $1}' || echo 0)
   if [ "${MODE}" = "--force-wine" ] || [ "${PFX_MB}" -le 4096 ]; then
     tar -C /opt/local-data \
