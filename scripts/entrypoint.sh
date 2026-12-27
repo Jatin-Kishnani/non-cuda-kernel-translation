@@ -267,9 +267,17 @@ ln -sfn "${WORKSPACE}/.workstation/winetricks-cache" "${DEV_HOME}/.cache/winetri
 chown -h "${DEV_USER}:${DEV_USER}" "${DEV_HOME}/.cache/winetricks"
 
 # Restore Wine/Proton prefixes to fast local NVMe (/opt/local-data/prefixes) & link ~/.wine -> default prefix
-if [ -f "${WORKSPACE}/.workstation/wine-prefixes.tar.zst" ]; then
+if [ -f "${WORKSPACE}/.workstation/wine-prefixes.tar.zst" ] && [ "$(stat -c %s "${WORKSPACE}/.workstation/wine-prefixes.tar.zst" 2>/dev/null || echo 0)" -gt 1024 ]; then
   echo "[boot] Restoring Wine/Proton prefixes to /opt/local-data/prefixes..."
   zstd -dc "${WORKSPACE}/.workstation/wine-prefixes.tar.zst" | tar -C /opt/local-data -xf - 2>/dev/null || true
+elif [ -f "${WORKSPACE}/.workstation/wine-prefixes.tar.zst.prev" ]; then
+  echo "[boot] Restoring Wine/Proton prefixes from .prev backup..."
+  zstd -dc "${WORKSPACE}/.workstation/wine-prefixes.tar.zst.prev" | tar -C /opt/local-data -xf - 2>/dev/null || true
+fi
+# Overlay dedicated game saves snapshot (drive_c/users/*) in case saves are newer than full prefix
+if [ -f "${WORKSPACE}/.workstation/game-saves.tar.zst" ]; then
+  echo "[boot] Restoring game saves to /opt/local-data/prefixes..."
+  zstd -dc "${WORKSPACE}/.workstation/game-saves.tar.zst" | tar -C /opt/local-data -xf - 2>/dev/null || true
 fi
 mkdir -p /opt/local-data/prefixes/default
 if [ ! -L "${DEV_HOME}/.wine" ]; then
