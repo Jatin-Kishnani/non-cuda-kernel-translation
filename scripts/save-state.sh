@@ -204,7 +204,7 @@ if [ -d "${DEV_HOME}/.config/lutris" ] || [ -d "${DEV_HOME}/.local/share/lutris"
 fi
 
 # 8. Game saves snapshot (drive_c/users/* — small, fast, rolling .prev backup, independent of full prefix)
-if [ -d /opt/local-data/prefixes ] && find /opt/local-data/prefixes -maxdepth 5 \( -path '*/drive_c/users/*/AppData/*' -o -path '*/drive_c/users/*/Documents/*' -o -path '*/drive_c/users/*/Saved Games/*' \) -type f 2>/dev/null | grep -q .; then
+if [ -d /opt/local-data/prefixes ] && find /opt/local-data/prefixes -maxdepth 12 \( -path '*/drive_c/users/*/AppData/*' -o -path '*/drive_c/users/*/Documents/*' -o -path '*/drive_c/users/*/Saved Games/*' \) -type f 2>/dev/null | grep -q .; then
   SAVE_TMP="${WORKSPACE}/.workstation/game-saves.tar.zst.tmp"
   SAVE_DST="${WORKSPACE}/.workstation/game-saves.tar.zst"
   tar -C /opt/local-data \
@@ -215,7 +215,7 @@ if [ -d /opt/local-data/prefixes ] && find /opt/local-data/prefixes -maxdepth 5 
     --exclude='*/NVIDIA/*' \
     --exclude='*.dxvk-cache' \
     --exclude='*vkd3d-proton.cache*' \
-    -cf - $(cd /opt/local-data && find prefixes -maxdepth 4 -type d -path '*/drive_c/users' 2>/dev/null) 2>/dev/null | \
+    -cf - $(cd /opt/local-data && find prefixes -maxdepth 5 -type d -path '*/drive_c/users' 2>/dev/null) 2>/dev/null | \
     zstd -T0 -3 -q -o "${SAVE_TMP}" && {
       if [ -f "${SAVE_DST}" ] && [ "$(stat -c %s "${SAVE_DST}" 2>/dev/null || echo 0)" -gt 1024 ]; then
         cp -f "${SAVE_DST}" "${SAVE_DST}.prev" 2>/dev/null || true
